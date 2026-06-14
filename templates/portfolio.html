@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Portfolio — AI Stock System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── NAVBAR ── -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:2rem;width:100%;max-width:1400px;margin:0 auto;">
+    <a class="navbar-brand" href="/">
+      <div class="logo-icon">📈</div>
+      AI<span style="color:#e2e8f0">Stock</span>
+    </a>
+    <div style="display:flex;gap:0.25rem;">
+      <a href="/" class="nav-link">Markets</a>
+      <a href="/portfolio" class="nav-link active">Portfolio</a>
+    </div>
+    <div style="margin-left:auto;">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input id="stockSearch" class="search-input" placeholder="Search symbol…" autocomplete="off">
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div style="max-width:1400px;margin:0 auto;padding:1.5rem;">
+
+  <!-- HEADER -->
+  <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem;">
+    <div>
+      <h1 style="font-size:1.5rem;font-weight:700;">My Portfolio</h1>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:2px;">
+        <span class="live-dot"></span> Prices update every 60 seconds
+      </div>
+    </div>
+    <div style="margin-left:auto;">
+      <button class="btn-primary-custom" onclick="openAddModal()">+ Add Stock</button>
+    </div>
+  </div>
+
+  <!-- SUMMARY CARDS -->
+  <div class="portfolio-summary" id="summaryCards">
+    <div class="summary-card">
+      <div class="card-title-sm">Total Invested</div>
+      <div class="metric-value text-mono" id="totalInvested">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-title-sm">Current Value</div>
+      <div class="metric-value text-mono" id="totalCurrent">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-title-sm">Total P/L</div>
+      <div class="metric-value text-mono" id="totalPL">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-title-sm">Return %</div>
+      <div class="metric-value text-mono" id="totalReturn">—</div>
+    </div>
+    <div class="summary-card">
+      <div class="card-title-sm">Holdings</div>
+      <div class="metric-value text-mono" id="totalHoldings">—</div>
+    </div>
+  </div>
+
+  <!-- PORTFOLIO TABLE + PIE CHART -->
+  <div style="display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:start;">
+
+    <!-- TABLE -->
+    <div class="card">
+      <div class="card-header-custom">
+        <span class="card-title-sm">Holdings</span>
+        <span id="lastRefresh" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);"></span>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="data-table" id="portfolioTable">
+          <thead>
+            <tr>
+              <th>Symbol</th>
+              <th>Buy Price</th>
+              <th>Qty</th>
+              <th>Invested</th>
+              <th>Current</th>
+              <th>Value</th>
+              <th>P/L</th>
+              <th>P/L %</th>
+              <th>Date</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="portfolioBody">
+            <tr>
+              <td colspan="10" style="text-align:center;padding:3rem;color:var(--text-muted);">
+                <div class="spinner" style="margin:0 auto 1rem;"></div>
+                Loading portfolio…
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- PIE CHART -->
+    <div class="card" style="width:280px;padding:1.25rem;">
+      <div class="card-title-sm" style="margin-bottom:1rem;">Allocation</div>
+      <canvas id="allocationChart" style="max-height:220px;"></canvas>
+      <div id="allocationLegend" style="margin-top:1rem;font-size:11px;"></div>
+    </div>
+
+  </div>
+
+  <!-- P/L TREND CHART -->
+  <div class="card" style="margin-top:1rem;">
+    <div class="card-header-custom">
+      <span class="card-title-sm">Portfolio P/L Overview</span>
+    </div>
+    <div style="padding:1rem;">
+      <div class="chart-wrapper">
+        <canvas id="plChart" style="max-height:220px;"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── ADD STOCK MODAL ── -->
+<div class="modal-backdrop-custom" id="addModal">
+  <div class="modal-box">
+    <div class="modal-title">Add Stock to Portfolio</div>
+    <div class="form-group">
+      <label class="form-label">Symbol</label>
+      <input class="form-input" id="addSym" placeholder="e.g. AAPL, TCS.NS">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Company Name (optional)</label>
+      <input class="form-input" id="addName" placeholder="Apple Inc.">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Buy Price</label>
+      <input class="form-input" id="addBuy" type="number" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Quantity</label>
+      <input class="form-input" id="addQty" type="number" step="0.001" placeholder="1">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Purchase Date</label>
+      <input class="form-input" id="addDate" type="date">
+    </div>
+    <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem;">
+      <button class="btn-outline-custom" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary-custom" onclick="addStock()">Add Stock</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+let allocationChartInst = null;
+let plChartInst = null;
+
+// ── LOAD PORTFOLIO ──
+async function loadPortfolio() {
+  const data = await apiFetch("/api/portfolio");
+  if (!data?.success) {
+    document.getElementById("portfolioBody").innerHTML = `
+      <tr><td colspan="10" style="text-align:center;padding:3rem;color:var(--accent-red);">Failed to load portfolio</td></tr>`;
+    return;
+  }
+
+  const items = data.data;
+  const tbody = document.getElementById("portfolioBody");
+
+  if (!items.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="10" style="text-align:center;padding:4rem;color:var(--text-muted);">
+        <div style="font-size:2rem;margin-bottom:0.75rem;">📊</div>
+        No stocks in portfolio.<br>
+        <button class="btn-primary-custom" style="margin-top:0.75rem;" onclick="openAddModal()">+ Add your first stock</button>
+      </td></tr>`;
+    clearSummary();
+    return;
+  }
+
+  // Render rows
+  tbody.innerHTML = items.map(item => {
+    const plCls = item.profit_loss >= 0 ? "pl-positive" : "pl-negative";
+    const arrow = item.profit_loss >= 0 ? "▲" : "▼";
+    return `
+      <tr>
+        <td>
+          <a href="/stock/${item.stock_symbol}" class="sym-tag">${item.stock_symbol}</a>
+        </td>
+        <td class="mono">${formatPrice(item.buy_price)}</td>
+        <td class="mono">${item.quantity}</td>
+        <td class="mono">${formatPrice(item.invested_value)}</td>
+        <td class="mono">${formatPrice(item.current_price)}</td>
+        <td class="mono">${formatPrice(item.current_value)}</td>
+        <td class="mono ${plCls}">${arrow} ${formatPrice(Math.abs(item.profit_loss))}</td>
+        <td class="mono ${plCls}">${arrow} ${Math.abs(item.profit_loss_pct).toFixed(2)}%</td>
+        <td style="color:var(--text-muted);font-size:12px;">${item.purchase_date}</td>
+        <td>
+          <button class="btn-danger-custom" onclick="removeStock(${item.id})">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+
+  // Summary
+  const totalInvested  = items.reduce((s, i) => s + i.invested_value, 0);
+  const totalCurrent   = items.reduce((s, i) => s + i.current_value, 0);
+  const totalPL        = totalCurrent - totalInvested;
+  const totalReturn    = totalInvested ? (totalPL / totalInvested * 100) : 0;
+  const plCls = totalPL >= 0 ? "pl-positive" : "pl-negative";
+  const arrow = totalPL >= 0 ? "▲" : "▼";
+
+  document.getElementById("totalInvested").textContent = formatPrice(totalInvested);
+  document.getElementById("totalCurrent").textContent = formatPrice(totalCurrent);
+  document.getElementById("totalPL").innerHTML = `<span class="${plCls}">${arrow} ${formatPrice(Math.abs(totalPL))}</span>`;
+  document.getElementById("totalReturn").innerHTML = `<span class="${plCls}">${arrow} ${Math.abs(totalReturn).toFixed(2)}%</span>`;
+  document.getElementById("totalHoldings").textContent = items.length;
+  document.getElementById("lastRefresh").textContent = "Updated " + new Date().toLocaleTimeString();
+
+  // Allocation pie chart
+  const COLORS = ["#00d4ff","#00e676","#8b5cf6","#ffd700","#ff3d57","#06b6d4","#34d399","#f59e0b"];
+  const allocationCtx = document.getElementById("allocationChart").getContext("2d");
+  if (allocationChartInst) allocationChartInst.destroy();
+  allocationChartInst = new Chart(allocationCtx, {
+    type: "doughnut",
+    data: {
+      labels: items.map(i => i.stock_symbol),
+      datasets: [{
+        data: items.map(i => i.current_value),
+        backgroundColor: items.map((_, idx) => COLORS[idx % COLORS.length] + "cc"),
+        borderColor: items.map((_, idx) => COLORS[idx % COLORS.length]),
+        borderWidth: 1,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          callbacks: {
+            label: ctx => ` ${ctx.label}: ${formatPrice(ctx.raw)} (${(ctx.raw / totalCurrent * 100).toFixed(1)}%)`
+          }
+        }
+      },
+      cutout: "65%",
+    }
+  });
+
+  // Legend
+  document.getElementById("allocationLegend").innerHTML = items.map((item, idx) => {
+    const pct = totalCurrent ? (item.current_value / totalCurrent * 100).toFixed(1) : 0;
+    return `<div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+      <span style="width:10px;height:10px;border-radius:2px;background:${COLORS[idx % COLORS.length]};display:inline-block;flex-shrink:0;"></span>
+      <span style="color:var(--text-secondary);">${item.stock_symbol}</span>
+      <span style="margin-left:auto;font-family:var(--font-mono);">${pct}%</span>
+    </div>`;
+  }).join("");
+
+  // P/L bar chart
+  const plCtx = document.getElementById("plChart").getContext("2d");
+  if (plChartInst) plChartInst.destroy();
+  plChartInst = new Chart(plCtx, {
+    type: "bar",
+    data: {
+      labels: items.map(i => i.stock_symbol),
+      datasets: [
+        {
+          label: "Invested",
+          data: items.map(i => i.invested_value),
+          backgroundColor: "#00d4ff30",
+          borderColor: "#00d4ff",
+          borderWidth: 1,
+          borderRadius: 4,
+        },
+        {
+          label: "Current Value",
+          data: items.map(i => i.current_value),
+          backgroundColor: items.map(i => i.profit_loss >= 0 ? "#00e67640" : "#ff3d5740"),
+          borderColor: items.map(i => i.profit_loss >= 0 ? "#00e676" : "#ff3d57"),
+          borderWidth: 1,
+          borderRadius: 4,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { labels: { usePointStyle: true, boxWidth: 8, padding: 16 } }
+      },
+      scales: {
+        x: { grid: { color: "#1e2d45" } },
+        y: { grid: { color: "#1e2d45" }, ticks: { callback: v => formatPrice(v) } }
+      }
+    }
+  });
+}
+
+function clearSummary() {
+  ["totalInvested","totalCurrent","totalPL","totalReturn","totalHoldings"].forEach(id => {
+    document.getElementById(id).textContent = "—";
+  });
+}
+
+// ── REMOVE ──
+async function removeStock(id) {
+  if (!confirm("Remove this stock from portfolio?")) return;
+  const res = await apiFetch(`/api/portfolio/${id}`, { method: "DELETE" });
+  if (res?.success) { showToast("Removed from portfolio", "success"); loadPortfolio(); }
+  else showToast("Failed to remove", "error");
+}
+
+// ── ADD ──
+function openAddModal() {
+  document.getElementById("addDate").value = new Date().toISOString().split("T")[0];
+  document.getElementById("addModal").classList.add("show");
+}
+function closeModal() { document.getElementById("addModal").classList.remove("show"); }
+
+async function addStock() {
+  const sym  = document.getElementById("addSym").value.trim().toUpperCase();
+  const name = document.getElementById("addName").value.trim();
+  const buy  = parseFloat(document.getElementById("addBuy").value);
+  const qty  = parseFloat(document.getElementById("addQty").value);
+  const date = document.getElementById("addDate").value;
+
+  if (!sym || !buy || !qty) { showToast("Please fill Symbol, Buy Price and Quantity", "warning"); return; }
+
+  const res = await apiFetch("/api/portfolio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ symbol: sym, company_name: name || sym, buy_price: buy, quantity: qty, purchase_date: date })
+  });
+
+  if (res?.success) {
+    showToast("Stock added!", "success");
+    closeModal();
+    loadPortfolio();
+  } else {
+    showToast("Error: " + (res?.error || "unknown"), "error");
+  }
+}
+
+// ── INIT ──
+loadPortfolio();
+setInterval(loadPortfolio, 60000);
+</script>
+</body>
+</html>

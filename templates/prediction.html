@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ symbol }} — AI Prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── NAVBAR ── -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:2rem;width:100%;max-width:1400px;margin:0 auto;">
+    <a class="navbar-brand" href="/">
+      <div class="logo-icon">📈</div>
+      AI<span style="color:#e2e8f0">Stock</span>
+    </a>
+    <div style="display:flex;gap:0.25rem;">
+      <a href="/" class="nav-link">Markets</a>
+      <a href="/portfolio" class="nav-link">Portfolio</a>
+    </div>
+    <div style="margin-left:auto;">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input id="stockSearch" class="search-input" placeholder="Search symbol…" autocomplete="off">
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div style="max-width:1400px;margin:0 auto;padding:1.5rem;">
+
+  <!-- HEADER -->
+  <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;margin-bottom:1.5rem;">
+    <div>
+      <div style="font-family:var(--font-mono);font-size:11px;color:var(--accent-cyan);text-transform:uppercase;letter-spacing:0.1em;margin-bottom:4px;">
+        🤖 AI Prediction Engine
+      </div>
+      <h1 style="font-size:1.5rem;font-weight:700;"><span class="sym-tag">{{ symbol }}</span> Price Forecast</h1>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:0.5rem;">
+      <a href="/stock/{{ symbol }}" class="btn-outline-custom" style="text-decoration:none;">← Stock Details</a>
+      <button class="btn-primary-custom" onclick="runPrediction()" id="runBtn">Run Prediction</button>
+    </div>
+  </div>
+
+  <!-- LOADING STATE -->
+  <div id="loadingState" style="text-align:center;padding:4rem 2rem;">
+    <div class="spinner" style="width:40px;height:40px;border-width:3px;margin:0 auto 1rem;"></div>
+    <div style="color:var(--text-muted);font-size:13px;">Running ML models — Linear Regression, Random Forest…</div>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="predResults" style="display:none;">
+
+    <!-- PREDICTION CARDS -->
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:1rem;margin-bottom:1.5rem;">
+      <div class="pred-card cyan">
+        <div class="pred-label">Current Price</div>
+        <div class="pred-price" id="predCurrent">—</div>
+        <div class="pred-sub">Live market price</div>
+      </div>
+      <div class="pred-card cyan">
+        <div class="pred-label">Next Hour</div>
+        <div class="pred-price" id="predHour">—</div>
+        <div class="pred-sub" id="predHourChg">—</div>
+      </div>
+      <div class="pred-card green">
+        <div class="pred-label">Tomorrow</div>
+        <div class="pred-price" id="predDay">—</div>
+        <div class="pred-sub" id="predDayChg">—</div>
+      </div>
+      <div class="pred-card purple">
+        <div class="pred-label">Next Week</div>
+        <div class="pred-price" id="predWeek">—</div>
+        <div class="pred-sub" id="predWeekChg">—</div>
+      </div>
+    </div>
+
+    <!-- SIGNAL + INDICATORS ROW -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem;">
+
+      <!-- Signal Card -->
+      <div class="card" style="padding:1.5rem;">
+        <div class="card-title-sm" style="margin-bottom:1rem;">AI Recommendation</div>
+        <div style="font-size:3rem;margin-bottom:0.75rem;" id="signalEmoji">⏸</div>
+        <div id="signalBadgeEl" style="margin-bottom:1rem;"></div>
+        <p id="signalReason" style="font-size:12px;color:var(--text-secondary);line-height:1.6;"></p>
+      </div>
+
+      <!-- Technical Indicators -->
+      <div class="card" style="padding:1.5rem;">
+        <div class="card-title-sm" style="margin-bottom:1rem;">Technical Indicators</div>
+        <div class="metric-grid" style="grid-template-columns:1fr 1fr;">
+          <div class="metric-item">
+            <div class="metric-label">RSI (14)</div>
+            <div class="metric-value" id="indRSI">—</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">MA (5)</div>
+            <div class="metric-value" id="indMA5">—</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">MA (20)</div>
+            <div class="metric-value" id="indMA20">—</div>
+          </div>
+          <div class="metric-item">
+            <div class="metric-label">Change %</div>
+            <div class="metric-value" id="indChg">—</div>
+          </div>
+        </div>
+        <div style="margin-top:1rem;">
+          <div class="card-title-sm" style="margin-bottom:0.5rem;">Model Estimates</div>
+          <div style="display:flex;gap:1rem;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Linear Regression</div>
+              <div class="text-mono" id="lrPred">—</div>
+            </div>
+            <div>
+              <div style="font-size:10px;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.06em;">Random Forest</div>
+              <div class="text-mono" id="rfPred">—</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREDICTION CHART -->
+    <div class="card" style="margin-bottom:1.5rem;">
+      <div class="card-header-custom">
+        <span class="card-title-sm">Price History vs Prediction</span>
+        <span style="font-size:11px;color:var(--text-muted);">Last 30 days + forecast</span>
+      </div>
+      <div style="padding:1rem;">
+        <div class="chart-wrapper">
+          <canvas id="predChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- RSI CHART -->
+    <div class="card">
+      <div class="card-header-custom">
+        <span class="card-title-sm">RSI Indicator (14)</span>
+        <span style="font-size:11px;color:var(--text-muted);">Oversold &lt;30 · Overbought &gt;70</span>
+      </div>
+      <div style="padding:1rem;">
+        <div class="chart-wrapper">
+          <canvas id="rsiChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /predResults -->
+
+  <!-- ERROR STATE -->
+  <div id="errorState" style="display:none;text-align:center;padding:4rem 2rem;">
+    <div style="font-size:3rem;margin-bottom:1rem;">⚠️</div>
+    <div id="errorMsg" style="color:var(--accent-red);font-size:14px;margin-bottom:1rem;"></div>
+    <button class="btn-primary-custom" onclick="runPrediction()">Retry</button>
+  </div>
+
+</div>
+
+<div class="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+const SYMBOL = "{{ symbol }}";
+let predChartInst = null, rsiChartInst = null;
+
+async function runPrediction() {
+  document.getElementById("loadingState").style.display = "block";
+  document.getElementById("predResults").style.display = "none";
+  document.getElementById("errorState").style.display = "none";
+  document.getElementById("runBtn").disabled = true;
+
+  const data = await apiFetch(`/api/prediction?symbol=${SYMBOL}`);
+  document.getElementById("runBtn").disabled = false;
+  document.getElementById("loadingState").style.display = "none";
+
+  if (!data?.success) {
+    document.getElementById("errorState").style.display = "block";
+    document.getElementById("errorMsg").textContent = data?.error || "Prediction failed. Please try again.";
+    return;
+  }
+
+  const d = data.data;
+  document.getElementById("predResults").style.display = "block";
+
+  // Fill prediction cards
+  const fmt = v => formatPrice(v);
+  const chgStr = (pred, current) => {
+    const pct = ((pred - current) / current * 100).toFixed(2);
+    const cls = pct >= 0 ? "change-up" : "change-down";
+    return `<span class="${cls}">${pct >= 0 ? "▲" : "▼"} ${Math.abs(pct)}% vs now</span>`;
+  };
+
+  document.getElementById("predCurrent").textContent = fmt(d.current_price);
+  document.getElementById("predHour").textContent = fmt(d.next_hour);
+  document.getElementById("predHourChg").innerHTML = chgStr(d.next_hour, d.current_price);
+  document.getElementById("predDay").textContent = fmt(d.next_day);
+  document.getElementById("predDayChg").innerHTML = chgStr(d.next_day, d.current_price);
+  document.getElementById("predWeek").textContent = fmt(d.next_week);
+  document.getElementById("predWeekChg").innerHTML = chgStr(d.next_week, d.current_price);
+
+  // Signal
+  const signalIcons = { BUY: "📈", SELL: "📉", HOLD: "⏸" };
+  const signalReasons = {
+    BUY: `RSI at ${d.rsi} suggests oversold conditions. MA5 (${fmt(d.ma5)}) is crossing above MA20 (${fmt(d.ma20)}), indicating bullish momentum. Models predict upside.`,
+    SELL: `RSI at ${d.rsi} suggests overbought conditions. MA5 (${fmt(d.ma5)}) is below MA20 (${fmt(d.ma20)}), indicating bearish trend. Models predict downside.`,
+    HOLD: `Mixed signals: RSI at ${d.rsi} near neutral. MA5 (${fmt(d.ma5)}) and MA20 (${fmt(d.ma20)}) are converging. Wait for a clearer trend.`
+  };
+  document.getElementById("signalEmoji").textContent = signalIcons[d.signal] || "⏸";
+  document.getElementById("signalBadgeEl").innerHTML = signalBadge(d.signal);
+  document.getElementById("signalReason").textContent = signalReasons[d.signal] || "";
+
+  // Indicators
+  const rsiEl = document.getElementById("indRSI");
+  rsiEl.textContent = d.rsi;
+  rsiEl.className = `metric-value ${d.rsi < 30 ? "change-up" : d.rsi > 70 ? "change-down" : ""}`;
+  document.getElementById("indMA5").textContent = fmt(d.ma5);
+  document.getElementById("indMA20").textContent = fmt(d.ma20);
+  const chgEl = document.getElementById("indChg");
+  chgEl.textContent = `${d.change_pct > 0 ? "+" : ""}${d.change_pct}%`;
+  chgEl.className = `metric-value ${d.change_pct >= 0 ? "change-up" : "change-down"}`;
+
+  document.getElementById("lrPred").textContent = fmt(d.lr_pred);
+  document.getElementById("rfPred").textContent = fmt(d.rf_pred);
+
+  // Load historical data for prediction chart
+  await loadPredictionChart(d);
+}
+
+async function loadPredictionChart(predData) {
+  const hist = await apiFetch(`/api/history?symbol=${SYMBOL}&period=1mo&interval=1d`);
+  if (!hist?.success) return;
+
+  const labels = hist.data.map(d => new Date(d.time).toLocaleDateString("en", { month: "short", day: "numeric" }));
+  const closes = hist.data.map(d => d.close);
+
+  // Predict array: null for past, value for future
+  const predLabels = [...labels, "Tomorrow", "+1 Week"];
+  const actualArr = [...closes, null, null];
+  const predArr = [...closes.map(() => null), predData.next_day, predData.next_week];
+  // Connect last known price to first prediction
+  predArr[closes.length - 1] = closes[closes.length - 1];
+
+  const ctx = document.getElementById("predChart").getContext("2d");
+  if (predChartInst) predChartInst.destroy();
+  predChartInst = buildPredictionChart(ctx, predLabels, actualArr, predArr);
+
+  // RSI chart from daily closes
+  const rsiValues = computeRSI(closes);
+  const ctx2 = document.getElementById("rsiChart").getContext("2d");
+  if (rsiChartInst) rsiChartInst.destroy();
+  rsiChartInst = new Chart(ctx2, {
+    type: "line",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "RSI",
+          data: rsiValues,
+          borderColor: "#8b5cf6",
+          borderWidth: 2,
+          fill: false,
+          tension: 0.3,
+          pointRadius: 0,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        annotation: {}
+      },
+      scales: {
+        x: { grid: { color: "#1e2d45" }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
+        y: {
+          grid: { color: "#1e2d45" },
+          min: 0, max: 100,
+          ticks: {
+            callback: v => v,
+            stepSize: 20
+          }
+        }
+      }
+    }
+  });
+}
+
+function computeRSI(prices, period = 14) {
+  const rsi = new Array(prices.length).fill(null);
+  for (let i = period; i < prices.length; i++) {
+    let gains = 0, losses = 0;
+    for (let j = i - period + 1; j <= i; j++) {
+      const diff = prices[j] - prices[j - 1];
+      if (diff >= 0) gains += diff;
+      else losses -= diff;
+    }
+    const avgGain = gains / period;
+    const avgLoss = losses / period;
+    const rs = avgLoss === 0 ? 100 : avgGain / avgLoss;
+    rsi[i] = parseFloat((100 - 100 / (1 + rs)).toFixed(2));
+  }
+  return rsi;
+}
+
+// Auto-run on load
+runPrediction();
+</script>
+</body>
+</html>

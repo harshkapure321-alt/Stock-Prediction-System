@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ symbol }} — Stock Details</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── NAVBAR ── -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:2rem;width:100%;max-width:1400px;margin:0 auto;">
+    <a class="navbar-brand" href="/">
+      <div class="logo-icon">📈</div>
+      AI<span style="color:#e2e8f0">Stock</span>
+    </a>
+    <div style="display:flex;gap:0.25rem;align-items:center;">
+      <a href="/" class="nav-link">Markets</a>
+      <a href="/portfolio" class="nav-link">Portfolio</a>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:1rem;">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input id="stockSearch" class="search-input" placeholder="Search symbol…" autocomplete="off">
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<div style="max-width:1400px;margin:0 auto;padding:1.5rem;">
+
+  <!-- ── BREADCRUMB ── -->
+  <div style="margin-bottom:1rem;font-size:12px;color:var(--text-muted);">
+    <a href="/">Markets</a> <span style="margin:0 6px;">/</span>
+    <span class="sym-tag">{{ symbol }}</span>
+  </div>
+
+  <!-- ── HEADER ROW ── -->
+  <div style="display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;margin-bottom:1.5rem;">
+    <div>
+      <div id="companyName" style="font-size:1.25rem;font-weight:700;margin-bottom:4px;">{{ symbol }}</div>
+      <div style="display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+        <span class="sym-tag">{{ symbol }}</span>
+        <span id="sectorTag" style="font-size:11px;color:var(--text-muted);"></span>
+      </div>
+    </div>
+    <div style="margin-left:auto;display:flex;gap:0.5rem;flex-wrap:wrap;">
+      <a href="/predict/{{ symbol }}" class="btn-primary-custom" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px;">
+        🤖 AI Prediction
+      </a>
+      <button class="btn-outline-custom" onclick="openAddToPortfolio()">+ Portfolio</button>
+      <button class="btn-outline-custom" onclick="exportReport('pdf')">PDF ↓</button>
+      <button class="btn-outline-custom" onclick="exportReport('excel')">Excel ↓</button>
+    </div>
+  </div>
+
+  <!-- ── PRICE HERO ── -->
+  <div class="card" style="padding:1.5rem;margin-bottom:1rem;">
+    <div style="display:flex;flex-wrap:wrap;gap:2rem;align-items:center;">
+      <div>
+        <div class="card-title-sm" style="margin-bottom:0.5rem;">
+          <span class="live-dot"></span> Live Price
+        </div>
+        <div class="price-big" id="livePrice">
+          <span class="spinner"></span>
+        </div>
+        <div id="priceChange" style="margin-top:6px;font-size:14px;">—</div>
+      </div>
+      <div class="metric-grid" style="flex:1;">
+        <div class="metric-item">
+          <div class="metric-label">Open</div>
+          <div class="metric-value" id="mOpen">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">High</div>
+          <div class="metric-value change-up" id="mHigh">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Low</div>
+          <div class="metric-value change-down" id="mLow">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Volume</div>
+          <div class="metric-value" id="mVolume">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">Market Cap</div>
+          <div class="metric-value" id="mMarketCap">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">52W High</div>
+          <div class="metric-value" id="m52High">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">52W Low</div>
+          <div class="metric-value" id="m52Low">—</div>
+        </div>
+        <div class="metric-item">
+          <div class="metric-label">P/E Ratio</div>
+          <div class="metric-value" id="mPE">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CHARTS ── -->
+  <div class="card" style="margin-bottom:1rem;">
+    <div class="card-header-custom">
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button class="tf-btn active" onclick="switchChart('line')">Line</button>
+        <button class="tf-btn" onclick="switchChart('candle')">Candlestick</button>
+        <button class="tf-btn" onclick="switchChart('volume')">Volume</button>
+      </div>
+      <div class="time-filters">
+        <button class="tf-btn" onclick="loadChart('1d','1m',this)">1m</button>
+        <button class="tf-btn" onclick="loadChart('1d','5m',this)">5m</button>
+        <button class="tf-btn" onclick="loadChart('1d','15m',this)">15m</button>
+        <button class="tf-btn active" onclick="loadChart('1d','60m',this)">1H</button>
+        <button class="tf-btn" onclick="loadChart('5d','1d',this)">1D</button>
+        <button class="tf-btn" onclick="loadChart('1mo','1d',this)">1W</button>
+        <button class="tf-btn" onclick="loadChart('3mo','1wk',this)">1M</button>
+      </div>
+    </div>
+    <div style="padding:1rem;">
+      <div class="chart-wrapper">
+        <canvas id="mainChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PROFIT/LOSS CALCULATOR ── -->
+  <div class="card" style="margin-bottom:1rem;">
+    <div class="card-header-custom">
+      <span class="card-title-sm">Profit / Loss Calculator</span>
+    </div>
+    <div style="padding:1.25rem;display:flex;flex-wrap:wrap;gap:1rem;align-items:flex-end;">
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Buy Price</label>
+        <input id="calcBuy" class="form-input" type="number" style="width:140px;" placeholder="0.00" oninput="calcPL()">
+      </div>
+      <div class="form-group" style="margin:0;">
+        <label class="form-label">Quantity</label>
+        <input id="calcQty" class="form-input" type="number" style="width:120px;" placeholder="1" oninput="calcPL()">
+      </div>
+      <div style="flex:1;min-width:200px;">
+        <div id="plResult" style="font-family:var(--font-mono);font-size:1.1rem;padding:0.75rem;background:var(--bg-surface);border-radius:var(--radius-md);border:1px solid var(--border);">
+          Enter buy price &amp; quantity to calculate P/L
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── ADD TO PORTFOLIO MODAL ── -->
+<div class="modal-backdrop-custom" id="portfolioModal">
+  <div class="modal-box">
+    <div class="modal-title">Add to Portfolio</div>
+    <div class="form-group">
+      <label class="form-label">Symbol</label>
+      <input class="form-input" id="pSym" value="{{ symbol }}" readonly>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Buy Price</label>
+      <input class="form-input" id="pBuy" type="number" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Quantity</label>
+      <input class="form-input" id="pQty" type="number" step="0.001" placeholder="1">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Purchase Date</label>
+      <input class="form-input" id="pDate" type="date">
+    </div>
+    <div style="display:flex;gap:0.5rem;justify-content:flex-end;margin-top:1rem;">
+      <button class="btn-outline-custom" onclick="closeModal()">Cancel</button>
+      <button class="btn-primary-custom" onclick="addToPortfolio()">Add Stock</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+const SYMBOL = "{{ symbol }}";
+let mainChartInstance = null;
+let currentChartType = "line";
+let currentOHLC = [];
+
+// ── STOCK INFO ──
+async function loadStockInfo() {
+  const data = await apiFetch(`/api/stock-info?symbol=${SYMBOL}`);
+  if (!data?.success) return;
+  const d = data.data;
+
+  document.getElementById("companyName").textContent = d.name || SYMBOL;
+  document.title = `${SYMBOL} — ${d.name || ""}`;
+  if (d.sector) document.getElementById("sectorTag").textContent = d.sector;
+
+  document.getElementById("mOpen").textContent = formatPrice(d.open, d.currency);
+  document.getElementById("mHigh").textContent = formatPrice(d.high, d.currency);
+  document.getElementById("mLow").textContent = formatPrice(d.low, d.currency);
+  document.getElementById("mVolume").textContent = formatVolume(d.volume);
+  document.getElementById("mMarketCap").textContent = formatMarketCap(d.market_cap);
+  document.getElementById("m52High").textContent = formatPrice(d["52w_high"], d.currency);
+  document.getElementById("m52Low").textContent = formatPrice(d["52w_low"], d.currency);
+  document.getElementById("mPE").textContent = d.pe_ratio !== "N/A" ? parseFloat(d.pe_ratio).toFixed(2) : "N/A";
+}
+
+// ── LIVE PRICE ──
+async function refreshLivePrice() {
+  const data = await apiFetch(`/api/live-price?symbol=${SYMBOL}`);
+  if (!data?.success) return;
+  const d = data.data;
+
+  document.getElementById("livePrice").textContent = formatPrice(d.price);
+  document.getElementById("priceChange").innerHTML = formatChange(d.change, d.change_pct);
+  document.getElementById("livePrice").className = `price-big ${d.change >= 0 ? "change-up" : "change-down"}`;
+
+  // Update calc if values present
+  calcPL(d.price);
+}
+
+// ── CHART ──
+async function loadChart(period, interval, btn) {
+  if (btn) {
+    // Update active time-filter in same group
+    btn.closest(".time-filters").querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+  }
+
+  const data = await apiFetch(`/api/history?symbol=${SYMBOL}&period=${period}&interval=${interval}`);
+  if (!data?.success || !data.data.length) { showToast("No data available", "warning"); return; }
+
+  currentOHLC = data.data;
+  renderChart();
+}
+
+function switchChart(type) {
+  currentChartType = type;
+  document.querySelectorAll(".card-header-custom .tf-btn").forEach(b => b.classList.remove("active"));
+  event.target.classList.add("active");
+  renderChart();
+}
+
+function renderChart() {
+  if (!currentOHLC.length) return;
+  const ctx = document.getElementById("mainChart").getContext("2d");
+  if (mainChartInstance) mainChartInstance.destroy();
+
+  const labels = currentOHLC.map(d => {
+    const dt = new Date(d.time);
+    return dt.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+  });
+
+  if (currentChartType === "line") {
+    mainChartInstance = buildLineChart(ctx, labels, currentOHLC.map(d => d.close), SYMBOL + " Price");
+  } else if (currentChartType === "candle") {
+    mainChartInstance = buildCandlestickChart(ctx, currentOHLC);
+  } else {
+    mainChartInstance = buildVolumeChart(ctx, labels, currentOHLC.map(d => d.volume));
+  }
+}
+
+// ── P/L CALCULATOR ──
+function calcPL(overridePrice) {
+  const buyPrice = parseFloat(document.getElementById("calcBuy").value) || 0;
+  const qty = parseFloat(document.getElementById("calcQty").value) || 1;
+  const el = document.getElementById("plResult");
+
+  // Get current price from price display
+  const priceText = document.getElementById("livePrice").textContent.replace(/[^0-9.]/g, "");
+  const currentPrice = overridePrice || parseFloat(priceText) || buyPrice;
+
+  if (!buyPrice) { el.textContent = "Enter buy price & quantity to calculate P/L"; return; }
+
+  const pl = (currentPrice - buyPrice) * qty;
+  const plPct = ((currentPrice - buyPrice) / buyPrice) * 100;
+  const invested = buyPrice * qty;
+  const current = currentPrice * qty;
+
+  const cls = pl >= 0 ? "pl-positive" : "pl-negative";
+  const arrow = pl >= 0 ? "▲" : "▼";
+
+  el.innerHTML = `
+    <span style="font-size:12px;color:var(--text-muted);">Invested:</span> ${formatPrice(invested)}
+    &nbsp;&nbsp;
+    <span style="font-size:12px;color:var(--text-muted);">Current:</span> ${formatPrice(current)}
+    &nbsp;&nbsp;
+    <span class="${cls}">${arrow} ${formatPrice(Math.abs(pl))} (${Math.abs(plPct).toFixed(2)}%)</span>
+  `;
+}
+
+// ── MODAL ──
+function openAddToPortfolio() {
+  document.getElementById("pDate").value = new Date().toISOString().split("T")[0];
+  const priceText = document.getElementById("livePrice").textContent.replace(/[^0-9.]/g, "");
+  if (priceText) document.getElementById("pBuy").value = priceText;
+  document.getElementById("portfolioModal").classList.add("show");
+}
+function closeModal() { document.getElementById("portfolioModal").classList.remove("show"); }
+
+async function addToPortfolio() {
+  const body = {
+    symbol: document.getElementById("pSym").value,
+    buy_price: parseFloat(document.getElementById("pBuy").value),
+    quantity: parseFloat(document.getElementById("pQty").value),
+    purchase_date: document.getElementById("pDate").value,
+    company_name: document.getElementById("companyName").textContent
+  };
+  if (!body.buy_price || !body.quantity) { showToast("Fill all fields", "warning"); return; }
+
+  const res = await apiFetch("/api/portfolio", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if (res?.success) {
+    showToast("Added to portfolio!", "success");
+    closeModal();
+  } else {
+    showToast("Failed to add: " + (res?.error || "unknown error"), "error");
+  }
+}
+
+// ── EXPORT ──
+function exportReport(type) {
+  showToast(`Generating ${type.toUpperCase()} report…`, "info");
+  window.location.href = `/api/export/${type}/${SYMBOL}`;
+}
+
+// ── INIT ──
+(async () => {
+  await Promise.all([loadStockInfo(), refreshLivePrice()]);
+  await loadChart("1d", "60m", null);
+
+  // Auto-refresh live price every 60s
+  setInterval(refreshLivePrice, 60000);
+})();
+</script>
+</body>
+</html>

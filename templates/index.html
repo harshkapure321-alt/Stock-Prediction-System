@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Stock Prediction System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<!-- ── NAVBAR ── -->
+<nav class="navbar">
+  <div style="display:flex;align-items:center;gap:2rem;width:100%;max-width:1400px;margin:0 auto;">
+    <a class="navbar-brand" href="/">
+      <div class="logo-icon">📈</div>
+      AI<span style="color:#e2e8f0">Stock</span>
+    </a>
+    <div style="display:flex;gap:0.25rem;align-items:center;">
+      <a href="/" class="nav-link">Markets</a>
+      <a href="/portfolio" class="nav-link">Portfolio</a>
+    </div>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:1rem;">
+      <div class="search-wrapper">
+        <span class="search-icon">🔍</span>
+        <input id="stockSearch" class="search-input" placeholder="Search symbol…" autocomplete="off">
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+    </div>
+  </div>
+</nav>
+
+<!-- ── TICKER STRIP ── -->
+<div class="ticker-strip" id="tickerStrip">
+  <div class="ticker-inner" id="tickerInner">
+    <div class="ticker-item"><span class="t-sym">—</span><span class="t-price">Loading…</span></div>
+  </div>
+</div>
+
+<!-- ── HERO ── -->
+<div style="max-width:1400px;margin:0 auto;padding:0 1.5rem;">
+  <div class="hero-section">
+    <div class="hero-eyebrow">
+      <span class="live-dot"></span> Live Market Intelligence
+    </div>
+    <h1 class="hero-headline">AI-Powered Stock<br>Prediction &amp; Analytics</h1>
+    <p class="hero-sub">Real-time prices, ML predictions, and profit/loss tracking across global markets.</p>
+  </div>
+
+  <!-- ── INDEX CARDS ── -->
+  <div class="section">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.75rem;">
+      <span class="card-title-sm">Market Indices</span>
+      <span id="lastUpdated" style="font-size:11px;color:var(--text-muted);font-family:var(--font-mono);"></span>
+    </div>
+    <div id="indexGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:0.75rem;">
+      <div class="index-card"><div class="skeleton" style="height:40px;"></div></div>
+      <div class="index-card"><div class="skeleton" style="height:40px;"></div></div>
+      <div class="index-card"><div class="skeleton" style="height:40px;"></div></div>
+      <div class="index-card"><div class="skeleton" style="height:40px;"></div></div>
+    </div>
+  </div>
+
+  <!-- ── GAINERS / LOSERS / TRENDING ── -->
+  <div class="section">
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1rem;">
+
+      <!-- Gainers -->
+      <div class="card">
+        <div class="card-header-custom">
+          <span class="card-title-sm">Top Gainers</span>
+          <span style="color:var(--accent-green);font-size:12px;">▲</span>
+        </div>
+        <div style="padding:0.75rem 1rem;" id="gainersContainer">
+          <div class="skeleton" style="height:100px;"></div>
+        </div>
+      </div>
+
+      <!-- Losers -->
+      <div class="card">
+        <div class="card-header-custom">
+          <span class="card-title-sm">Top Losers</span>
+          <span style="color:var(--accent-red);font-size:12px;">▼</span>
+        </div>
+        <div style="padding:0.75rem 1rem;" id="losersContainer">
+          <div class="skeleton" style="height:100px;"></div>
+        </div>
+      </div>
+
+      <!-- Trending -->
+      <div class="card">
+        <div class="card-header-custom">
+          <span class="card-title-sm">Trending</span>
+          <span style="font-size:12px;">🔥</span>
+        </div>
+        <div style="padding:0.75rem 1rem;" id="trendingContainer">
+          <div class="skeleton" style="height:100px;"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── MARKET CHART ── -->
+  <div class="section">
+    <div class="card">
+      <div class="card-header-custom">
+        <span class="card-title-sm">Quick Chart</span>
+        <div class="time-filters">
+          <button class="tf-btn active" onclick="loadQuickChart('1d','5m',this)">1D</button>
+          <button class="tf-btn" onclick="loadQuickChart('5d','1h',this)">5D</button>
+          <button class="tf-btn" onclick="loadQuickChart('1mo','1d',this)">1M</button>
+          <button class="tf-btn" onclick="loadQuickChart('3mo','1wk',this)">3M</button>
+        </div>
+      </div>
+      <div style="padding:1rem;">
+        <div style="margin-bottom:0.75rem;display:flex;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--text-muted);">Symbol:</span>
+          <input id="quickChartSym" value="AAPL" class="form-input" style="width:100px;"
+                 onkeydown="if(event.key==='Enter'){loadQuickChart('1d','5m',document.querySelector('.tf-btn.active'))}">
+          <button class="btn-primary-custom" onclick="loadQuickChart('1d','5m',document.querySelector('.tf-btn.active'))">Load</button>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="quickChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /container -->
+
+<div style="text-align:center;padding:2rem;color:var(--text-muted);font-size:12px;border-top:1px solid var(--border);margin-top:2rem;">
+  AI Stock Prediction System — For educational purposes only. Not financial advice.
+</div>
+
+<div class="toast-container"></div>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+let quickChartInstance = null;
+
+async function loadMarketOverview() {
+  const data = await apiFetch("/api/market-overview");
+  if (!data?.success) {
+    showToast("Failed to load market data", "error");
+    return;
+  }
+  const { indices, gainers, losers, trending } = data.data;
+
+  // Index cards
+  const indexGrid = document.getElementById("indexGrid");
+  indexGrid.innerHTML = indices.map(ix => `
+    <div class="index-card" onclick="document.getElementById('quickChartSym').value='${ix.symbol}';loadQuickChart('1d','5m',document.querySelector('.tf-btn.active'))">
+      <div class="index-name">${ix.name}</div>
+      <div class="index-price text-mono">${ix.price.toLocaleString()}</div>
+      <div class="index-chg ${ix.change_pct >= 0 ? 'change-up' : 'change-down'}">
+        ${ix.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(ix.change_pct)}%
+      </div>
+    </div>
+  `).join("");
+
+  // Helper to render movers
+  const renderMovers = (items, containerId) => {
+    document.getElementById(containerId).innerHTML = items.map(s => `
+      <div class="mover-row" onclick="window.location='/stock/${s.symbol}'">
+        <div>
+          <div class="mover-sym">${s.symbol}</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="mover-price mono">${formatPrice(s.price)}</div>
+          <div class="mover-chg ${s.change_pct >= 0 ? 'change-up' : 'change-down'}">
+            ${s.change_pct >= 0 ? "▲" : "▼"} ${Math.abs(s.change_pct)}%
+          </div>
+        </div>
+      </div>
+    `).join("");
+  };
+
+  renderMovers(gainers, "gainersContainer");
+  renderMovers(losers, "losersContainer");
+  renderMovers(trending.slice(0, 5), "trendingContainer");
+
+  // Update last-updated time
+  document.getElementById("lastUpdated").textContent = "Updated " + new Date().toLocaleTimeString();
+
+  // Ticker strip
+  const tickerItems = trending.concat(gainers).concat(losers);
+  const tickerHTML = tickerItems.map(s =>
+    `<div class="ticker-item">
+      <span class="t-sym">${s.symbol}</span>
+      <span class="t-price">${formatPrice(s.price)}</span>
+      <span class="${s.change_pct >= 0 ? 'change-up' : 'change-down'}" style="font-size:11px;">
+        ${s.change_pct >= 0 ? "▲" : "▼"}${Math.abs(s.change_pct)}%
+      </span>
+    </div>`
+  ).join("");
+  const inner = document.getElementById("tickerInner");
+  inner.innerHTML = tickerHTML + tickerHTML; // double for seamless loop
+}
+
+async function loadQuickChart(period, interval, btn) {
+  // Update active button
+  document.querySelectorAll(".tf-btn").forEach(b => b.classList.remove("active"));
+  if (btn) btn.classList.add("active");
+
+  const sym = document.getElementById("quickChartSym").value.trim().toUpperCase() || "AAPL";
+  const data = await apiFetch(`/api/history?symbol=${sym}&period=${period}&interval=${interval}`);
+  if (!data?.success || !data.data.length) { showToast("No chart data available", "warning"); return; }
+
+  const labels = data.data.map(d => {
+    const dt = new Date(d.time);
+    return interval.includes("m") || interval === "1h"
+      ? dt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : dt.toLocaleDateString([], { month: "short", day: "numeric" });
+  });
+  const prices = data.data.map(d => d.close);
+
+  const ctx = document.getElementById("quickChart").getContext("2d");
+  if (quickChartInstance) quickChartInstance.destroy();
+  quickChartInstance = buildLineChart(ctx, labels, prices, sym + " Price");
+}
+
+// Init
+(async () => {
+  await loadMarketOverview();
+  await loadQuickChart("1d", "5m", document.querySelector(".tf-btn.active"));
+
+  // Auto-refresh every 60 seconds
+  setInterval(async () => {
+    await loadMarketOverview();
+    await loadQuickChart("1d", "5m", document.querySelector(".tf-btn.active"));
+  }, 60000);
+})();
+</script>
+</body>
+</html>
